@@ -143,6 +143,19 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
   return (data ?? []).length > 0
 }
 
+/** The row for an address, or null. Backs the /daily/unsubscribe request
+ *  form, which needs the address's own unsubscribe token to mail it back. */
+export async function findSubscriberByEmail(email: string): Promise<Subscriber | null> {
+  const supabase = db()
+  const { data, error } = await supabase
+    .from('screener_subscribers')
+    .select('*')
+    .eq('email', normalizeEmail(email))
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? toSubscriber(data as Row) : null
+}
+
 /** Everyone still awaiting confirmation.
  *
  *  Exists for delivery-outage recovery: if the confirmation mail could not be

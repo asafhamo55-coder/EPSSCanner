@@ -346,14 +346,14 @@ export function renderDigestV2(data: DigestData): RenderedEmail {
   const { picks } = data.selection
   const n = picks.length
   const first = data.recipient.firstName
-  const unsubUrl = `${data.siteUrl}/api/subscribe/unsubscribe?token=${encodeURIComponent(data.recipient.unsubscribeToken)}`
+  const unsubUrl = data.recipient.unsubscribeUrl
   const commentary = data.commentary ?? null
   const indices = data.indices
 
   const subject =
     n === 0
       ? `TripleQ Daily Maily — no setups cleared the bar today`
-      : `TripleQ Daily Maily — ${first}, ${n} setup${n === 1 ? '' : 's'} scored today (top: ${picks[0].symbol} ${picks[0].score.toFixed(0)}/100)`
+      : `TripleQ Daily Maily — ${first ? `${first}, ` : ''}${n} setup${n === 1 ? '' : 's'} scored today (top: ${picks[0].symbol} ${picks[0].score.toFixed(0)}/100)`
 
   const preheader =
     n === 0
@@ -395,7 +395,7 @@ export function renderDigestV2(data: DigestData): RenderedEmail {
 
   const greeting = `
 <tr><td style="padding:0 2px 16px 2px;font:400 14px ${FONT};color:${PALETTE.body};line-height:1.7;">
-  <span style="font:700 16px ${FONT};color:${PALETTE.ink};">☀️ Good morning, ${escapeHtml(first)}.</span><br>
+  <span style="font:700 16px ${FONT};color:${PALETTE.ink};">☀️ Good morning${first ? `, ${escapeHtml(first)}` : ''}.</span><br>
   ${
     n === 0
       ? data.selection.considered != null
@@ -461,7 +461,7 @@ export function renderDigestV2(data: DigestData): RenderedEmail {
   const text = [
     `TripleQ Daily Maily — ${data.asOfLabel}`,
     ``,
-    `Good morning, ${first}.`,
+    `Good morning${first ? `, ${first}` : ''}.`,
     ``,
     commentary?.marketRead ? `Market read: ${commentary.marketRead}` : null,
     commentary?.marketRead ? `` : null,

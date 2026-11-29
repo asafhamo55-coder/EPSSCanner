@@ -38,8 +38,12 @@ import {
 import { renderDigestV2 } from './render-v2'
 
 export interface DigestRecipient {
-  firstName: string
-  unsubscribeToken: string
+  /** Null when one message goes to the whole list by Bcc — there is no single
+   *  name to greet, so the subject and greeting drop it. */
+  firstName: string | null
+  /** Where the Unsubscribe link points. A per-subscriber token link when the
+   *  message is personal; the shared /daily/unsubscribe page when it is Bcc. */
+  unsubscribeUrl: string
 }
 
 /** A pick as this renderer can receive it: either a freshly-scored
@@ -303,12 +307,12 @@ export function renderDigestV1(data: DigestData): RenderedEmail {
   const { picks } = data.selection
   const n = picks.length
   const first = data.recipient.firstName
-  const unsubUrl = `${data.siteUrl}/api/subscribe/unsubscribe?token=${encodeURIComponent(data.recipient.unsubscribeToken)}`
+  const unsubUrl = data.recipient.unsubscribeUrl
 
   const subject =
     n === 0
       ? `TripleQ Daily Maily — no setups cleared the bar today`
-      : `TripleQ Daily Maily — ${first}, ${n} setup${n === 1 ? '' : 's'} scored today (top: ${picks[0].symbol} ${picks[0].score.toFixed(0)}/100)`
+      : `TripleQ Daily Maily — ${first ? `${first}, ` : ''}${n} setup${n === 1 ? '' : 's'} scored today (top: ${picks[0].symbol} ${picks[0].score.toFixed(0)}/100)`
 
   const preheader =
     n === 0
@@ -338,7 +342,7 @@ export function renderDigestV1(data: DigestData): RenderedEmail {
   </table>
 </td></tr>
 <tr><td style="padding:0 2px 16px 2px;font:400 14px ${FONT};color:${PALETTE.body};line-height:1.7;">
-  <span style="font:700 16px ${FONT};color:${PALETTE.ink};">☀️ Good morning, ${escapeHtml(first)}.</span><br>
+  <span style="font:700 16px ${FONT};color:${PALETTE.ink};">☀️ Good morning${first ? `, ${escapeHtml(first)}` : ''}.</span><br>
   ${
     n === 0
       ? data.selection.considered != null
@@ -359,7 +363,7 @@ export function renderDigestV1(data: DigestData): RenderedEmail {
   const text = [
     `TripleQ Daily Maily — ${data.asOfLabel}`,
     ``,
-    `Good morning, ${first}.`,
+    `Good morning${first ? `, ${first}` : ''}.`,
     ``,
     n === 0
       ? data.selection.considered != null

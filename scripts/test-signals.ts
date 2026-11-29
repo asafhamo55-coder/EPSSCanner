@@ -955,7 +955,7 @@ async function main() {
 
   const rendererXssPick = toPick(evaluate(mk('XSS', { name: rendererXssPayload })))
   const rendererDigestXssHtml = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererXssPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -968,7 +968,7 @@ async function main() {
   )
 
   const rendererEmpty = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [], considered: 12, belowCutoff: 2 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1004,7 +1004,7 @@ async function main() {
     ),
   )
   const rendererNullHtml = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererNullPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1020,7 +1020,7 @@ async function main() {
   // (which renders through Word) can be trusted with flex/grid layout — every
   // "chart" in this email must be a table with percentage-width cells.
   const rendererFullHtml = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: capped,
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1102,7 +1102,7 @@ async function main() {
   }
 
   const rendererPrepMail = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: rendererPrepSelection,
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1151,7 +1151,7 @@ async function main() {
   // no commentary must still render the empty state without a "No name
   // both..." grammar break or an "Of null names" fabricated count.
   const rendererPrepEmptyMail = renderDigest({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [], considered: null, belowCutoff: null },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1180,7 +1180,7 @@ async function main() {
 
   const rendererV2XssPick = toPick(evaluate(mk('XSS2', { name: rendererXssPayload })))
   const rendererV2XssHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererV2XssPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1208,7 +1208,7 @@ async function main() {
     evaluate(mk('V2CHART', { chartUrl: 'https://example.com/chart/V2CHART.png' })),
   )
   const rendererV2ChartHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererV2ChartPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1244,7 +1244,7 @@ async function main() {
     },
   ]
   const rendererV2NewsHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererV2NewsPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1284,7 +1284,7 @@ async function main() {
     }))
   }
   const rendererV2CappedNewsHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: capped,
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1329,7 +1329,7 @@ async function main() {
   // cardV2 — metrics grid, technical levels, per-stock AI panel, chart,
   // news — actually renders and gets checked, not just an empty shell.
   const rendererV2FullHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: capped,
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1354,7 +1354,7 @@ async function main() {
   // free sentence — if the null branch were ever skipped, this exact string
   // would not appear because the numbered branch would render instead.
   const rendererV2ConsideredNullHtml = renderDigestV2({
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererV2XssPick], considered: null, belowCutoff: null },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',
@@ -1384,7 +1384,7 @@ async function main() {
 
   const rendererFlagPick = toPick(evaluate(mk('FLAG', {})))
   const rendererFlagData: DigestData = {
-    recipient: { firstName: 'Test', unsubscribeToken: 'tok' },
+    recipient: { firstName: 'Test', unsubscribeUrl: 'https://example.test/unsub' },
     selection: { picks: [rendererFlagPick], considered: 1, belowCutoff: 0 },
     asOfLabel: 'Monday, 1 January 2026',
     siteUrl: 'https://example.com',

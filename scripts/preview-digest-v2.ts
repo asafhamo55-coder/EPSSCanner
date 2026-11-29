@@ -329,7 +329,7 @@ async function main() {
   const commentary = buildMarketRead(picks, FIXTURE_INDICES)
 
   const full = renderDigestV2({
-    recipient: { firstName: 'Asaf', unsubscribeToken: 'preview-token' },
+    recipient: { firstName: 'Asaf', unsubscribeUrl: 'https://example.test/daily/unsubscribe' },
     selection: { picks, considered: 61, belowCutoff },
     asOfLabel: 'Monday, 14 September 2026',
     siteUrl: 'https://tripleqgroup.vercel.app',
@@ -347,7 +347,7 @@ async function main() {
   // chart <img> all disappear cleanly rather than rendering broken or empty.
   const degradedPicks: ScoredPick[] = picks.map((p) => ({ ...p, chartUrl: null }))
   const degraded = renderDigestV2({
-    recipient: { firstName: 'Asaf', unsubscribeToken: 'preview-token' },
+    recipient: { firstName: 'Asaf', unsubscribeUrl: 'https://example.test/daily/unsubscribe' },
     selection: { picks: degradedPicks, considered: 61, belowCutoff },
     asOfLabel: 'Monday, 14 September 2026',
     siteUrl: 'https://tripleqgroup.vercel.app',

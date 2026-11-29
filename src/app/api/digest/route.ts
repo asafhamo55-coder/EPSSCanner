@@ -7,7 +7,7 @@ import { toDigestPickRecord } from '@/lib/score'
 import { renderDigest, resolveTemplate, type DigestData, type DigestSelection } from '@/lib/email/render'
 import { buildMarketRead, type Commentary } from '@/lib/market-read'
 import { getIndices, type IndexCardData } from '@/market-data/indices'
-import { sendEmails, type EmailMessage } from '@/lib/email/send'
+import { sendBcc } from '@/lib/email/send'
 import {
   claimDigestDay,
   digestSentOn,
@@ -365,50 +365,45 @@ export async function GET(req: NextRequest) {
         commentary = buildMarketRead(inlinePicks, indices)
       }
 
-      // 5. Send.
-      const recipients = force
+      // 5. Send. ONE message, the whole list blind-copied — not a copy per
+      // subscriber. So nothing in it can be personal: no first name, and the
+      // Unsubscribe link goes to /daily/unsubscribe, where a subscriber enters
+      // their address and gets their own token link by email. A shared link
+      // cannot carry a per-subscriber token, so there is no RFC 8058
+      // List-Unsubscribe-Post: the header points at that page instead.
+      const recipients: string[] = force
         ? (() => {
             const test = process.env.DIGEST_TEST_EMAIL
-            return test
-              ? [{ email: test, firstName: 'there', unsubscribeToken: 'force-preview' }]
-              : []
+            return test ? [test] : []
           })()
-        : (await listConfirmed()).map((s) => ({
-            email: s.email,
-            firstName: s.firstName,
-            unsubscribeToken: s.unsubscribeToken,
-          }))
+        : (await listConfirmed()).map((s) => s.email)
 
-      const messages: EmailMessage[] = recipients.map((r) => {
-        // `indices` is a required field on `DigestData` itself (Task 9
-        // hoisted it there from a render-v2.ts-local type — see render.ts's
-        // DigestData doc comment), so this literal has to supply it whether
-        // `renderDigest` ends up dispatching to v1 (which ignores it) or v2
-        // (which reads it for the header index strip).
-        const mailData: DigestData = {
-          recipient: { firstName: r.firstName, unsubscribeToken: r.unsubscribeToken },
-          selection,
-          asOfLabel,
-          siteUrl: origin,
-          commentary,
-          indices,
-        }
-        const mail = renderDigest(mailData, templateOverride)
-        const unsub = `${origin}/api/subscribe/unsubscribe?token=${encodeURIComponent(r.unsubscribeToken)}`
-        return {
-          to: r.email,
+      // `indices` is a required field on `DigestData` itself (Task 9 hoisted
+      // it there from a render-v2.ts-local type — see render.ts's DigestData
+      // doc comment), so this literal has to supply it whether `renderDigest`
+      // ends up dispatching to v1 (which ignores it) or v2 (which reads it
+      // for the header index strip).
+      const unsub = `${origin}/daily/unsubscribe`
+      const mailData: DigestData = {
+        recipient: { firstName: null, unsubscribeUrl: unsub },
+        selection,
+        asOfLabel,
+        siteUrl: origin,
+        commentary,
+        indices,
+      }
+      const mail = renderDigest(mailData, templateOverride)
+
+      sendStarted = true
+      const report = await sendBcc(
+        {
           subject: mail.subject,
           html: mail.html,
           text: mail.text,
-          headers: {
-            'List-Unsubscribe': `<${unsub}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
-        }
-      })
-
-      sendStarted = true
-      const report = await sendEmails(messages)
+          headers: { 'List-Unsubscribe': `<${unsub}>` },
+        },
+        recipients,
+      )
 
       // Nothing reads the JSON response at 6 AM, so a failed or partial send
       // must show up somewhere an alert or a human can see it. errors.length
@@ -417,7 +412,7 @@ export async function GET(req: NextRequest) {
       // separately counted, and either signal alone means something to see.
       if (report.failed > 0 || report.errors.length > 0) {
         console.error(
-          `[digest] ${report.failed}/${messages.length} message(s) failed to send: ${report.errors.join('; ')}`,
+          `[digest] ${report.failed}/${recipients.length} recipient(s) failed to send: ${report.errors.join('; ')}`,
         )
       }
 

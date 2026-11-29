@@ -159,7 +159,7 @@ picks.forEach((p, i) => console.log(`  ${i + 1}. ${p.symbol} — ${p.score.toFix
 const selection: Selection = { picks, considered: 61, belowCutoff: 3 }
 
 const { subject, html } = renderDigest({
-  recipient: { firstName: 'Asaf', unsubscribeToken: 'preview-token' },
+  recipient: { firstName: 'Asaf', unsubscribeUrl: 'https://example.test/daily/unsubscribe' },
   selection,
   asOfLabel: 'Monday, 14 September 2026',
   siteUrl: 'https://tripleqgroup.vercel.app',
@@ -173,7 +173,7 @@ console.log('wrote .preview/digest.html — open it in a browser')
 
 // Also render the empty state, which is the easiest variant to get wrong.
 const empty = renderDigest({
-  recipient: { firstName: 'Asaf', unsubscribeToken: 'preview-token' },
+  recipient: { firstName: 'Asaf', unsubscribeUrl: 'https://example.test/daily/unsubscribe' },
   selection: { picks: [], considered: 61, belowCutoff: 2 },
   asOfLabel: 'Monday, 14 September 2026',
   siteUrl: 'https://tripleqgroup.vercel.app',

@@ -5,12 +5,13 @@ import { after } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { renderConfirm } from '@/lib/email/confirm'
+import { renderUnsubscribeLink } from '@/lib/email/unsubscribe'
 import { sendEmails } from '@/lib/email/send'
 import { ingestAllActive, ingestTicker } from '@/lib/ingest'
 import { getProvider } from '@/market-data'
 import { liveTechnicals } from '@/lib/queries'
 import { siteUrl } from '@/lib/site'
-import { upsertSubscriber } from '@/lib/subscribers'
+import { findSubscriberByEmail, upsertSubscriber } from '@/lib/subscribers'
 import type { Technicals } from '@/lib/technicals'
 
 export interface ActionResult {
@@ -272,6 +273,45 @@ export async function subscribeAction(input: {
     // subscribed" from "new" by error text, undermining the identical success
     // copy above. Log the detail server-side instead.
     console.error('[subscribe] failed:', e)
+    return { ok: false, error: 'Something went wrong — try again in a moment.' }
+  }
+}
+
+const UnsubscribeRequestInput = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254),
+})
+
+/** Mail an address its own one-click unsubscribe link. The digest goes to the
+ *  whole list in one Bcc message, so its footer cannot carry a per-subscriber
+ *  token — it links to /daily/unsubscribe, which calls this.
+ *
+ *  Unsubscribing happens only from the mailed link, never from this form, so
+ *  nobody can take someone else off the list by typing their address. Same
+ *  anti-oracle rules as subscribeAction: one reply whatever the address's
+ *  status, and the send runs in `after()` so timing reveals nothing either. */
+export async function requestUnsubscribeAction(input: { email: string }): Promise<ActionResult> {
+  const parsed = UnsubscribeRequestInput.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Enter a valid email address.' }
+  }
+  const message = 'If that address is on the list, we just emailed it a link to unsubscribe.'
+  try {
+    const subscriber = await findSubscriberByEmail(parsed.data.email)
+    if (subscriber && subscriber.status !== 'unsubscribed') {
+      const unsubscribeUrl = `${siteUrl()}/api/subscribe/unsubscribe?token=${encodeURIComponent(subscriber.unsubscribeToken)}`
+      const mail = renderUnsubscribeLink({ firstName: subscriber.firstName, unsubscribeUrl })
+      after(async () => {
+        const report = await sendEmails([
+          { to: subscriber.email, subject: mail.subject, html: mail.html, text: mail.text },
+        ])
+        if (report.failed > 0 || report.errors.length > 0) {
+          console.error(`[unsubscribe] link send failed: ${report.errors.join('; ')}`)
+        }
+      })
+    }
+    return { ok: true, message }
+  } catch (e) {
+    console.error('[unsubscribe] request failed:', e)
     return { ok: false, error: 'Something went wrong — try again in a moment.' }
   }
 }
