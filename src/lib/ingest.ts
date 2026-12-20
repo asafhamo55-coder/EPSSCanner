@@ -88,12 +88,26 @@ export async function ingestTicker(symbol: string, light = false): Promise<Inges
   // file simply stand, so nothing is blanked. They age until the name is
   // promoted back to the full path, which is the correct trade for a company
   // that cannot currently clear the market-cap gate.
+  //
+  // On the full path a failed EPS or annual fetch no longer fails the ticker.
+  // Under the hybrid provider those come from FMP while the valuation comes
+  // from Yahoo, and an FMP refusal (the daily budget spent, or the plan's own
+  // quota) would otherwise also throw away a perfectly good Yahoo valuation —
+  // for exactly the names near the gate that can become picks. Instead the
+  // ticker degrades to the light path's outcome: today's valuation, history
+  // left as it was.
+  let historyFailed = false
+  const keepHistory = (what: string) => (e: unknown) => {
+    historyFailed = true
+    console.warn(`[ingest] ${sym}: ${what} fetch failed, keeping rows on file: ${(e as Error).message}`)
+    return []
+  }
   const [epsRaw, val, annualRaw]: [EpsRow[], ValuationSnapshot, AnnualRow[]] = light
     ? [[], await provider.getValuationLight(sym), []]
     : await Promise.all([
-        provider.getQuarterlyEps(sym, 12),
+        provider.getQuarterlyEps(sym, 12).catch(keepHistory('EPS')),
         provider.getValuation(sym),
-        provider.getAnnualFinancials(sym, 5),
+        provider.getAnnualFinancials(sym, 5).catch(keepHistory('annual')),
       ])
 
   // Collapse rows that map to the same fiscal_period — report-date-derived
@@ -206,11 +220,12 @@ export async function ingestTicker(symbol: string, light = false): Promise<Inges
   // Only the tables this run actually refetched are purged. The light path
   // fetches no EPS or annuals, so purging those would delete a ticker's
   // history with nothing to replace it — which is exactly what the FMP → Yahoo
-  // switch would have done to most of the watchlist. Valuation snapshots are
+  // switch would have done to most of the watchlist. The same holds when the
+  // full path's history fetch failed. Valuation snapshots are
   // never purged: they are keyed by date, a new source's row cannot collide
   // with an old one, and only the latest is read, so the old rows are history,
   // not orphans.
-  const purge = light ? [] : ['screener_quarterly_eps', 'screener_annual_financials']
+  const purge = light || historyFailed ? [] : ['screener_quarterly_eps', 'screener_annual_financials']
   for (const table of purge) {
     const { error } = await supabase.from(table).delete().eq('ticker_id', tickerId).neq('source', source)
     if (error) throw new Error(`Failed to purge stale ${table} for ${sym}: ${error.message}`)
