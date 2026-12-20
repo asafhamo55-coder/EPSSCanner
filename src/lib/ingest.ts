@@ -10,14 +10,15 @@ import { db } from './db'
 // earnings land. Called by /api/ingest, the server actions, and (via HTTP) the
 // Inngest weekly cron.
 
-// Mirrors getProvider(): mock/yahoo/fmp when explicit, else FMP if a key is
-// configured otherwise keyless Yahoo. Kept in sync so the stale-source purge
+// Mirrors getProvider(): mock/yahoo/fmp/hybrid when explicit, else the hybrid
+// if a key is configured otherwise keyless Yahoo. The hybrid labels its rows
+// 'fmp' because its EPS and annual keys are FMP's (see providers/hybrid.ts). Kept in sync so the stale-source purge
 // labels rows with the provider that actually produced them.
 function sourceName(): string {
   const choice = process.env.MARKET_DATA_PROVIDER?.toLowerCase()
   if (choice === 'mock') return 'mock'
   if (choice === 'yahoo') return 'yahoo'
-  if (choice === 'fmp') return 'fmp'
+  if (choice === 'fmp' || choice === 'hybrid') return 'fmp'
   return process.env.MARKET_DATA_FMP_API_KEY ? 'fmp' : 'yahoo'
 }
 
@@ -201,11 +202,16 @@ export async function ingestTicker(symbol: string, light = false): Promise<Inges
   // demo provider to live FMP would otherwise orphan stale synthetic rows that
   // upsert never overwrites. Deleting everything not from the current source
   // guarantees a ticker's data is single-source (all real once on FMP).
-  for (const table of [
-    'screener_quarterly_eps',
-    'screener_valuation_snapshots',
-    'screener_annual_financials',
-  ]) {
+  //
+  // Only the tables this run actually refetched are purged. The light path
+  // fetches no EPS or annuals, so purging those would delete a ticker's
+  // history with nothing to replace it — which is exactly what the FMP → Yahoo
+  // switch would have done to most of the watchlist. Valuation snapshots are
+  // never purged: they are keyed by date, a new source's row cannot collide
+  // with an old one, and only the latest is read, so the old rows are history,
+  // not orphans.
+  const purge = light ? [] : ['screener_quarterly_eps', 'screener_annual_financials']
+  for (const table of purge) {
     const { error } = await supabase.from(table).delete().eq('ticker_id', tickerId).neq('source', source)
     if (error) throw new Error(`Failed to purge stale ${table} for ${sym}: ${error.message}`)
   }

@@ -8,6 +8,7 @@ import type {
 import { ProviderError } from '../provider'
 import { YahooProvider } from './yahoo'
 import { forwardEpsCagr } from '@/lib/derive'
+import { db } from '@/lib/db'
 
 // Financial Modeling Prep (https://financialmodelingprep.com) adapter.
 //
@@ -73,7 +74,34 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const RATE_LIMIT_BREAKER_TRIP = 8
 let consecutive429 = 0
 
+/** Hard ceiling on FMP requests per UTC day, enforced in the database (see
+ *  migration 0033). The free plan allows 250; 200 leaves room for hand-run
+ *  checks against the same key. Since the refresh moved to Yahoo, FMP serves
+ *  only the picks' news (~10 requests a day), so this should never bind — it
+ *  exists so that no re-run, retry or future change can overrun the plan. */
+const FMP_DAILY_BUDGET = 200
+
+/** Takes one unit of today's budget. Fails CLOSED: if the counter cannot be
+ *  read, the request is not made — an unknown count is treated as a spent
+ *  one, because overrunning the plan is the thing this guards against. */
+async function takeBudget(): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10)
+  const { data, error } = await db().rpc('take_api_call', {
+    p_provider: 'fmp',
+    p_day: day,
+    p_limit: FMP_DAILY_BUDGET,
+  })
+  if (error) {
+    console.error(`[fmp] budget check failed, not calling FMP: ${error.message}`)
+    return false
+  }
+  return data === true
+}
+
 async function get<T>(symbol: string, path: string, params: Record<string, string> = {}): Promise<T> {
+  if (!(await takeBudget())) {
+    throw new ProviderError(`FMP ${path}: daily budget of ${FMP_DAILY_BUDGET} calls spent`, symbol)
+  }
   const url = new URL(`${BASE}${path}`)
   url.searchParams.set('apikey', apiKey())
   url.searchParams.set('symbol', symbol)
