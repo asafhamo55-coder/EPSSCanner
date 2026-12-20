@@ -115,16 +115,22 @@ export async function refreshTickerAction(symbol: string): Promise<ActionResult>
 
 export async function refreshAllAction(): Promise<ActionResult> {
   try {
-    const res = await ingestAllActive()
+    // Stop starting new tickers well inside the page's 60s maxDuration, so the
+    // reply (and the revalidation below) always arrives. Tickers past the
+    // deadline are reported, not silently dropped, and the rotating start in
+    // ingestAllActive puts them first on another run.
+    const res = await ingestAllActive(Date.now() + 45_000)
     revalidateTag('yahoo-live')
     revalidatePath('/')
     const n = res.results.length
     const failed = res.failures.length
+    const skipped = res.skipped.length
     return {
       ok: true,
       message:
         `Refreshed ${n} ticker${n === 1 ? '' : 's'}.` +
-        (failed > 0 ? ` ${failed} failed: ${res.failures.map((f) => f.symbol).join(', ')}.` : ''),
+        (failed > 0 ? ` ${failed} failed: ${res.failures.map((f) => f.symbol).join(', ')}.` : '') +
+        (skipped > 0 ? ` ${skipped} not reached in time — refresh again for those.` : ''),
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message }

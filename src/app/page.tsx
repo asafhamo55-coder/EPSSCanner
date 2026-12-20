@@ -18,6 +18,12 @@ import { IndicesPanelSkeleton, WatchlistSkeleton } from '@/components/DashboardS
 // mutation (add / remove / refresh) calls revalidatePath('/') for an instant bust.
 export const revalidate = 300
 
+// Server actions run inside this page's function, so this is also the ceiling
+// for "Refresh now" across the whole watchlist (~30s for 117 tickers). It gives
+// refreshAllAction's deadline in src/app/actions.ts room to land before the
+// platform kills the request.
+export const maxDuration = 60
+
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
